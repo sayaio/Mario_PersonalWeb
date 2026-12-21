@@ -2,6 +2,8 @@
 
 @theme {
   --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-hero-display: "Barlow Condensed", "Oswald", system-ui, sans-serif;
+  --font-hero-sans: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -634,5 +636,174 @@ dialog.portfolio-dialog[open]:where(:not([data-closing]))::backdrop {
 
   dialog.portfolio-dialog {
     border: 2px solid CanvasText;
+  }
+}
+
+/* ===== Hero & Floating Capsule Navbar (Interactive Dual-Portrait Editorial) ===== */
+:root {
+  --hero-canvas: #F2F1EC;
+  --hero-ink: #111111;
+  --hero-secondary: #5C5C57;
+  --hero-muted: #8C8C85;
+  --hero-hairline: rgba(17, 17, 17, 0.09);
+  --hero-aura: #FFD400;
+  --hero-aura-glow: rgba(255, 190, 0, 0.78);
+}
+
+.hero-top :where(a:any-link, button, [tabindex="0"]):focus-visible,
+.hero-capsule-nav :where(a:any-link, button):focus-visible,
+.hero-mobile-dropdown :where(a:any-link, button):focus-visible {
+  outline: 2px solid var(--hero-ink);
+  outline-offset: 3px;
+}
+
+.hero-display {
+  font-family: var(--font-hero-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 0.90;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.hero-sans {
+  font-family: var(--font-hero-sans);
+}
+
+.hero-micro-label {
+  font-family: var(--font-hero-sans);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hero-muted);
+}
+
+/* Fixed centered frosted capsule navbar */
+.hero-capsule-nav {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  border-radius: 9999px;
+  background: rgba(244, 243, 239, 0.80);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(17, 17, 17, 0.09);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.hero-capsule-nav.is-scrolled {
+  background: rgba(244, 243, 239, 0.92);
+  border-color: rgba(17, 17, 17, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.07);
+}
+
+.hero-capsule-link {
+  position: relative;
+  color: var(--hero-secondary);
+  transition: color 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.hero-capsule-link:hover {
+  color: var(--hero-ink);
+}
+
+.hero-capsule-link.is-active {
+  color: var(--hero-ink);
+  font-weight: 600;
+  background-color: rgba(17, 17, 17, 0.06);
+}
+
+.hero-mobile-dropdown {
+  position: fixed;
+  inset: auto;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  inline-size: min(calc(100dvw - 2rem), 22rem);
+  margin: 0;
+  padding: 0.625rem;
+  border-radius: 1.15rem;
+  background: rgba(244, 243, 239, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(17, 17, 17, 0.09);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.09);
+  color: var(--hero-ink);
+  max-block-size: calc(100dvh - 6rem);
+  overflow: auto;
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-mobile-dropdown {
+    translate: 0 -8px;
+  }
+}
+
+.hero-mobile-dropdown:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+  translate: 0 0;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-mobile-dropdown:is(:popover-open, .\:popover-open) {
+    @starting-style {
+      translate: 0 -8px;
+    }
+  }
+}
+
+/* Interactive aura toggle subtle dot pulse */
+@media (prefers-reduced-motion: no-preference) {
+  .aura-dot-active {
+    box-shadow: 0 0 0 3px rgba(255, 212, 0, 0.35), 0 0 12px rgba(255, 190, 0, 0.78);
+  }
+}
+
+/* Hero portrait canvas pointer hint line */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes heroFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .hero-enter {
+    animation: heroFadeUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .hero-enter-delay-1 {
+    animation-delay: 90ms;
+  }
+
+  .hero-enter-delay-2 {
+    animation-delay: 180ms;
+  }
+}
+
+@media (forced-colors: active) {
+  .hero-capsule-nav {
+    border: 1px solid CanvasText;
+  }
+
+  .hero-capsule-link.is-active {
+    outline: 2px solid Highlight;
   }
 }
