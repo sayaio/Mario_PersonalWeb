@@ -188,24 +188,6 @@ section[tabindex="-1"]:focus-visible {
   box-shadow: 0 12px 32px rgb(11 16 38 / 0.1);
 }
 
-/* Scrollspy navigation tracking */
-.nav-scrollspy-group {
-  scroll-target-group: auto;
-}
-
-.nav-scrollspy-link {
-  position: relative;
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease;
-}
-
-.nav-scrollspy-link:is(:target-current, .target-current) {
-  color: var(--teal);
-  background-color: rgb(10 122 140 / 0.1);
-  font-weight: 600;
-}
-
 /* HUD Corner-Bracket Cards (rinlayheang.me signature motif) */
 .hud {
   --hud-color: var(--rule);
@@ -630,10 +612,6 @@ dialog.portfolio-dialog[open]:where(:not([data-closing]))::backdrop {
     border: 1px solid CanvasText;
   }
 
-  .nav-scrollspy-link:is(:target-current, .target-current) {
-    outline: 2px solid Highlight;
-  }
-
   dialog.portfolio-dialog {
     border: 2px solid CanvasText;
   }
@@ -723,13 +701,13 @@ dialog.portfolio-dialog[open]:where(:not([data-closing]))::backdrop {
   top: 76px;
   left: 50%;
   transform: translateX(-50%);
-  inline-size: min(calc(100dvw - 2rem), 22rem);
+  inline-size: min(calc(100dvw - 2rem), 26rem);
   margin: 0;
   padding: 0.625rem;
   border-radius: 1.15rem;
-  background: rgba(244, 243, 239, 0.96);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(242, 241, 236, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(17, 17, 17, 0.09);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.09);
   color: var(--hero-ink);

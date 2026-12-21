@@ -81,21 +81,21 @@ export default function Navbar() {
       </a>
 
       <header
-        className={`hero-capsule-nav hero-sans flex h-12 items-center justify-between gap-4 px-4 sm:px-5 w-[calc(100%-2rem)] max-w-md md:w-auto md:max-w-none md:gap-7 whitespace-nowrap ${
+        className={`hero-capsule-nav hero-sans flex h-12 items-center justify-between gap-4 px-3.5 sm:px-5 w-[calc(100%-2rem)] max-w-md lg:w-auto lg:max-w-none lg:gap-7 whitespace-nowrap ${
           isScrolled ? 'is-scrolled' : ''
         }`}
       >
         {/* Left Brand */}
         <a
           href="#top"
-          className="hero-display text-lg font-extrabold tracking-[-0.02em] text-[#111111] transition-opacity hover:opacity-75 whitespace-nowrap"
+          className="hero-display shrink-0 pl-1 text-lg font-extrabold tracking-[-0.02em] text-[#111111] transition-opacity hover:opacity-75 whitespace-nowrap"
         >
           MARIO A.
         </a>
 
-        {/* Desktop Center Links */}
-        <nav aria-label="Primary" className="hidden md:flex items-center">
-          <ul className="hero-nav-links flex items-center gap-1">
+        {/* Desktop Center Links (>=1024px) */}
+        <nav aria-label="Primary" className="hidden shrink-0 lg:flex items-center">
+          <ul className="hero-nav-links flex shrink-0 items-center gap-1">
             {CENTER_LINKS.map((item) => {
               const isCurrent = activeId === item.id;
               return (
@@ -115,16 +115,16 @@ export default function Navbar() {
           </ul>
         </nav>
 
-        {/* Right Action Pill (Desktop) */}
+        {/* Right Action Pill (Desktop >=1024px) */}
         <a
           href="#contact"
-          className="hidden md:inline-flex items-center gap-1 rounded-full bg-[#111111] px-4 py-1.5 text-xs font-medium text-[#F2F1EC] transition-all duration-200 hover:bg-[#2A2A27] whitespace-nowrap"
+          className="hidden shrink-0 lg:inline-flex items-center gap-1 rounded-full bg-[#111111] px-4 py-1.5 text-xs font-medium text-[#F2F1EC] transition-all duration-200 hover:bg-[#2A2A27] whitespace-nowrap"
         >
           <span>Contact</span>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
 
-        {/* Mobile Toggle (<768px) */}
+        {/* Tablet & Mobile Toggle (<1024px, min 44x44px tap target) */}
         <button
           type="button"
           popoverTarget="hero-mobile-menu"
@@ -132,25 +132,25 @@ export default function Navbar() {
           aria-controls="hero-mobile-menu"
           aria-expanded={menuOpen}
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(17,17,17,0.12)] bg-[#F2F1EC]/70 text-[#111111] transition-colors hover:bg-[rgba(17,17,17,0.06)] md:hidden cursor-pointer"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[rgba(17,17,17,0.06)] lg:hidden cursor-pointer -mr-1.5"
         >
           {menuOpen ? (
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-5 w-5" aria-hidden="true" />
           ) : (
-            <Menu className="h-4 w-4" aria-hidden="true" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           )}
         </button>
       </header>
 
-      {/* Mobile Dropdown Popover */}
+      {/* Tablet & Mobile Dropdown Drawer (<1024px) */}
       <nav
         ref={popoverRef}
         id="hero-mobile-menu"
         popover="auto"
         aria-label="Mobile navigation"
-        className="hero-mobile-dropdown hero-sans md:hidden"
+        className="hero-mobile-dropdown hero-sans lg:hidden"
       >
-        <ul className="space-y-0.5">
+        <ul className="divide-y divide-[rgba(17,17,17,0.08)]">
           {CENTER_LINKS.map((item) => {
             const isCurrent = activeId === item.id;
             return (
@@ -159,23 +159,23 @@ export default function Navbar() {
                   href={`#${item.id}`}
                   onClick={closeMobileMenu}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className={`flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                  className={`flex min-h-[44px] items-center justify-between px-4 py-2.5 text-sm font-medium transition-colors rounded-lg ${
                     isCurrent
                       ? 'bg-[rgba(17,17,17,0.07)] text-[#111111] font-semibold'
-                      : 'text-[#5C5C57] hover:bg-[rgba(17,17,17,0.05)] hover:text-[#111111]'
+                      : 'text-[#5C5C57] hover:bg-[rgba(17,17,17,0.04)] hover:text-[#111111]'
                   }`}
                 >
                   <span>{item.label}</span>
-                  <ChevronRight className="h-3.5 w-3.5 opacity-45" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4 opacity-45" aria-hidden="true" />
                 </a>
               </li>
             );
           })}
-          <li className="pt-1.5">
+          <li className="pt-2 border-t border-[rgba(17,17,17,0.09)] mt-1">
             <a
               href="#contact"
               onClick={closeMobileMenu}
-              className="flex items-center justify-between rounded-full bg-[#111111] px-4 py-2.5 text-sm font-medium text-[#F2F1EC] transition-colors hover:bg-[#2A2A27]"
+              className="flex min-h-[44px] items-center justify-between rounded-full bg-[#111111] px-4 py-2.5 text-sm font-medium text-[#F2F1EC] transition-colors hover:bg-[#2A2A27]"
             >
               <span>Contact</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />

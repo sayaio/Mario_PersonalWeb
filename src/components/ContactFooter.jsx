@@ -64,19 +64,19 @@ export default function ContactFooter() {
               05 // LET&apos;S WORK
             </p>
 
-            <h2 className="cond wipe-heading mt-4 text-[clamp(2.8rem,6vw,4.5rem)] text-[var(--paper)]">
+            <h2 className="cond wipe-heading mt-4 text-[clamp(2.25rem,6vw,4.5rem)] text-[var(--paper)]">
               Let&rsquo;s build something meaningful together.
             </h2>
 
-            <p className="prose-pretty mt-5 max-w-[50ch] text-base leading-relaxed text-[var(--ink-muted-dark)]">
+            <p className="prose-pretty mt-5 max-w-[50ch] text-[clamp(0.95rem,1.2vw,1.0625rem)] leading-relaxed text-[var(--ink-muted-dark)]">
               Open for software development, UI/UX design, and QA/QC internship opportunities or
               collaborative projects.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <a
                 href={`mailto:${PROFILE_DATA.email}`}
-                className="cut-btn cut-btn-yellow"
+                className="cut-btn cut-btn-yellow min-h-[44px]"
               >
                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Send Email</span>
@@ -85,7 +85,7 @@ export default function ContactFooter() {
               <a
                 href={PROFILE_DATA.cvUrl}
                 download={PROFILE_DATA.cvFileName}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--rule-dark)] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--paper)] transition-colors hover:border-[var(--yellow)] hover:text-[var(--yellow)]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[var(--rule-dark)] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--paper)] transition-colors hover:border-[var(--yellow)] hover:text-[var(--yellow)]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Download CV</span>
@@ -100,17 +100,17 @@ export default function ContactFooter() {
               type="button"
               onClick={handleCopyEmail}
               aria-label={`Copy email address ${PROFILE_DATA.email}`}
-              className="group hud hud-dark flex w-full items-center justify-between gap-4 p-5 text-left cursor-pointer"
+              className="group hud hud-dark flex min-h-[44px] w-full items-center justify-between gap-2.5 sm:gap-4 p-4 sm:p-5 text-left cursor-pointer"
             >
               <div className="min-w-0">
                 <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--yellow)]">
                   COPY EMAIL
                 </span>
-                <span className="mt-1 block truncate font-mono text-sm sm:text-base font-medium text-[var(--paper)]">
+                <span className="mt-1 block break-all sm:break-normal font-mono text-[11.5px] min-[400px]:text-sm sm:text-base font-medium text-[var(--paper)]">
                   {copied ? 'Copied!' : PROFILE_DATA.email}
                 </span>
               </div>
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rule-dark)] text-[var(--paper)] transition-colors group-hover:border-[var(--yellow)] group-hover:text-[var(--yellow)]">
+              <span className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rule-dark)] text-[var(--paper)] transition-colors group-hover:border-[var(--yellow)] group-hover:text-[var(--yellow)]">
                 {copied ? (
                   <Check className="h-4 w-4 text-[var(--yellow)]" aria-hidden="true" />
                 ) : (
@@ -122,13 +122,13 @@ export default function ContactFooter() {
             {/* Direct Mailto HUD Card */}
             <a
               href={`mailto:${PROFILE_DATA.email}`}
-              className="group hud hud-dark flex items-center justify-between gap-4 p-5"
+              className="group hud hud-dark flex min-h-[44px] items-center justify-between gap-4 p-4 sm:p-5"
             >
               <div className="min-w-0">
                 <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--yellow)]">
                   EMAIL
                 </span>
-                <span className="mt-1 block truncate text-sm sm:text-base font-semibold text-[var(--paper)]">
+                <span className="mt-1 block break-all sm:break-normal text-sm sm:text-base font-semibold text-[var(--paper)]">
                   {PROFILE_DATA.email}
                 </span>
               </div>

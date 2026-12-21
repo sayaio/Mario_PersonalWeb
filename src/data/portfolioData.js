@@ -23,27 +23,6 @@ export const PROFILE_DATA = {
   hoverPhoto: '/profile-2.png',
 };
 
-export const HERO_TELEMETRY = {
-  currently: {
-    label: 'CURRENTLY',
-    title: 'Informatics Undergraduate',
-    subtitle: 'Telkom University • OS Practicum Asst.',
-  },
-  latestProject: {
-    label: 'LATEST PROJECT',
-    title: 'DiffaTech',
-    subtitle: 'WCAG Accessibility Web Platform • 2026',
-  },
-  atAGlance: {
-    label: 'AT A GLANCE',
-    stats: [
-      { label: 'PROJECTS', value: '04' },
-      { label: 'HARD SKILLS', value: '26' },
-      { label: 'ROLES', value: '05' },
-    ],
-  },
-};
-
 export const ABOUT_DATA = {
   label: '01 // ABOUT ME',
   heading: 'Bridging User-Centered Design, Clean Code, and Software Quality.',
@@ -120,59 +99,87 @@ export const SOFT_SKILLS_DATA = {
 
 export const PROJECTS_DATA = [
   {
+    id: 'nachoan-ar',
+    title: 'NACHOAN-AR',
+    subtitle: 'WebAR · Interactive 3D Food Menu',
+    category: 'WebAR · 2026',
+    year: '2026',
+    description:
+      'Interactive WebAR food menu application for NACHOAN featuring 3D hologram food models and real-time nutrition information.',
+    techStack: ['WebAR', 'MindAR.js', 'A-Frame', 'Three.js', 'Vercel'],
+    thumbnail: '/NACHOANARTUMBNAIL.jpeg',
+    thumbnailAlt:
+      'NACHOAN-AR WebAR interactive 3D pizza cone hologram menu with real-time nutrition facts overlay on smartphone',
+    liveDemoUrl: 'https://nachoan-ar.vercel.app',
+    codeTag: 'PRJ // 01',
+    featured: true,
+  },
+  {
     id: 'diffatech',
     title: 'DiffaTech',
     subtitle: 'Inclusive IT Career & Accessibility Web Platform',
     category: 'Full-Stack Web App',
+    year: '2026',
     description:
       'An accessible professional networking and IT job-matching platform designed with WCAG compliance in mind to empower talents with disabilities.',
     techStack: ['Web Stack', 'Supabase', 'Accessibility (WCAG)', 'UI/UX'],
+    thumbnail: '/DiffaTechTumbnail.jpeg',
+    thumbnailAlt:
+      'DiffaTech inclusive IT career and WCAG 2.1 accessibility web platform preview on desktop and mobile screens',
     liveDemoUrl: 'https://diffatech.vercel.app/',
-    theme: 'teal',
-    codeTag: 'PRJ // 01',
+    codeTag: 'PRJ // 02',
   },
   {
     id: 'humana-app',
     title: 'HUMANA APP',
     subtitle: 'Tutor Marketplace & Learning Companion',
     category: 'Mobile App & UI/UX Design',
+    year: '2026',
     description:
       'A mobile marketplace connecting learners with verified tutors, complete with end-to-end user flows, UML system architecture, and usability testing.',
     techStack: ['Figma', 'React Native', 'UI/UX Design', 'System Architecture'],
+    thumbnail: '/HumanaTumbnail.jpeg',
+    thumbnailAlt:
+      'HUMANA APP mobile tutor marketplace and learning companion screens showcasing lesson booking and subjects',
     figmaUrl:
       'https://www.figma.com/design/f08UxB3USbm14i1bAp9Z1p/HUMANA-APP?node-id=355-1140&t=Eyi4KJufBXMNMoDL-1',
     figmaEmbedUrl:
       'https://embed.figma.com/design/f08UxB3USbm14i1bAp9Z1p/HUMANA-APP?node-id=355-1140&embed-host=share',
     statusBadge: 'App Link Coming Soon',
-    theme: 'amber',
-    codeTag: 'PRJ // 02',
+    codeTag: 'PRJ // 03',
   },
   {
     id: 'mediviz-app',
     title: 'MEDIVIZ APP',
     subtitle: 'Medical Visualization & Health Companion Prototype',
     category: 'UI/UX Prototype',
+    year: '2026',
     description:
       'A user-centered healthcare mobile application prototype focused on clear medical data visualization, intuitive patient navigation, and clean visual hierarchy.',
     techStack: ['Figma', 'UI/UX Prototyping', 'Design System'],
+    thumbnail: '/MedivizAppTumbnail.jpeg',
+    thumbnailAlt:
+      'MEDIVIZ APP healthcare mobile prototype showing interactive body map and family health status overview',
     figmaUrl:
       'https://www.figma.com/design/RiQ7EoQUjnDXOxfOfLEsJm/MEDIVIZ-APP?node-id=0-1&t=AwDjvuPfxLp1cKRL-1',
     figmaEmbedUrl:
       'https://embed.figma.com/design/RiQ7EoQUjnDXOxfOfLEsJm/MEDIVIZ-APP?node-id=0-1&embed-host=share',
-    theme: 'navy',
-    codeTag: 'PRJ // 03',
+    codeTag: 'PRJ // 04',
   },
   {
     id: 'kangsayur',
     title: 'KangSayur',
     subtitle: 'Real-Time Mobile Vegetable Vendor Tracker',
     category: 'UI/UX Case Study (In Progress)',
+    year: '2026',
     description:
       'A mobile application concept designed from field user research to help households track nearby mobile vegetable vendors in real time and pre-order daily produce.',
     techStack: ['Figma', 'User Research', 'Wireframing'],
+    thumbnail: '/KangSayurTumbnail.jpeg',
+    thumbnailAlt:
+      'KangSayur web and mobile platform tracking local vegetable vendors with live map and pre-order produce list',
     statusBadge: 'Figma Prototype Coming Soon',
-    theme: 'stone',
-    codeTag: 'PRJ // 04',
+    codeTag: 'PRJ // 05',
   },
 ];
 
@@ -296,3 +303,25 @@ export const ORGANIZATION_EXPERIENCE = [
     ],
   },
 ];
+
+// Defined after data arrays so counters stay 100% dynamically synced
+export const HERO_TELEMETRY = {
+  currently: {
+    label: 'CURRENTLY',
+    title: 'Informatics Undergraduate',
+    subtitle: 'Telkom University • OS Practicum Asst.',
+  },
+  latestProject: {
+    label: 'LATEST PROJECT',
+    title: PROJECTS_DATA[0]?.title || 'NACHOAN-AR',
+    subtitle: (PROJECTS_DATA[0]?.category || 'WEBAR · 2026').toUpperCase(),
+  },
+  atAGlance: {
+    label: 'AT A GLANCE',
+    stats: [
+      { label: 'PROJECTS', value: String(PROJECTS_DATA.length) },
+      { label: 'EXPERIENCES', value: String(WORK_EXPERIENCE.length) },
+      { label: 'ORGS', value: String(ORGANIZATION_EXPERIENCE.length) },
+    ],
+  },
+};

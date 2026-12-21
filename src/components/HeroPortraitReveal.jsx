@@ -1,38 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROFILE_DATA } from '../data/portfolioData';
 
-// Fine-tune dual-portrait geometry here if either PNG asset changes.
-// Both profile-1.png & profile-2.png share a ~2:3 aspect ratio, 25.2% transparent
+// Fine-tune dual-portrait alignment here if either PNG changes.
+// Both profile-1.png & profile-2.png share a ~2:3 ratio, ~25.2% transparent
 // top margin, 99.9% bottom flush edge, and ~50.95% horizontal head center.
 const PORTRAIT_ALIGN = {
-  heightRatio: 0.91, // target visible portrait height as fraction of hero height
-  visibleTopRatio: 0.252, // shared top transparent headspace in both PNGs
-  topClearancePx: 92, // breathing room kept clear below the fixed floating navbar
+  heightRatioDesktop: 0.89,
+  heightRatioTablet: 0.62,
+  heightRatioMobile: 0.56,
+  visibleTopRatio: 0.252,
+  topClearancePx: 92,
   base: { scale: 1, offsetX: 0, offsetY: 0 },
   aura: { scale: 1, offsetX: 0, offsetY: 0 },
 };
 
 const REVEAL_CONFIG = {
-  // Bidirectional crosshair slide brush settings (identical for Foto 1 ↔ Foto 2)
-  brushRadiusRatio: 0.2,
-  minBrushRadius: 92,
-  maxBrushRadius: 184,
-  trailLifetimeSec: 0.54, // smooth gradual fade duration; decay begins immediately
-  stampSpacingPx: 11, // interpolated spacing so fast slides form a continuous ribbon
-  maxTrailStamps: 72,
-  // Organic multi-origin noise burn transition (Foto 1 ↔ Foto 2)
-  burnDurationSec: 0.88,
-  burnEdgeHalfWidth: 0.026,
-  burnEmberBackWidth: 0.078,
-  burnEmberFrontWidth: 0.06,
+  showAuraDurationMs: 4200, // ~4.2s slow organic burn reveal (3–5s)
+  showDefaultDurationMs: 4000, // ~4.0s slow organic burn revert back to default
+  trailLingerMs: 1350, // smooth organic retraction/burn-close lifespan
+  baseTrailRadiusDesktop: 44,
+  baseTrailRadiusMobile: 32,
+  sampleSpacingPx: 7, // interpolate every 6–8px during fast sweeps
+  maxTrailPoints: 180,
+  reducedMotionFadeMs: 450,
+  // Organic burn front seam widths (normalized noise units)
+  burnEdgeHalfWidth: 0.022,
+  burnEmberBackWidth: 0.088,
+  burnEmberFrontWidth: 0.068,
+  // Pre-baked dilation offsets for crisp outer golden rim (#FFD400) & inner edge (#FFF3A3)
+  rimOffsetCount: 12,
+  rimRadiusPx: 3.1,
+  innerEdgeOffsetCount: 8,
+  innerEdgeRadiusPx: 1.15,
 };
 
-// Deterministic 2D hash for seeded gradient noise
-function hash2(ix, iy, seed) {
+// Deterministic 2D unit-gradient hash for isotropic Perlin noise
+function gradHash2(ix, iy, seed) {
   let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
   n = (n ^ (n >>> 13)) >>> 0;
   n = Math.imul(n, 1274126177) >>> 0;
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  const angle = (((n ^ (n >>> 16)) >>> 0) / 4294967296) * Math.PI * 2;
+  return [Math.cos(angle), Math.sin(angle)];
 }
 
 function fade(t) {
@@ -48,47 +56,72 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-function valueNoise2D(x, y, seed) {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = fade(x - ix);
-  const fy = fade(y - iy);
-
-  const a = hash2(ix, iy, seed);
-  const b = hash2(ix + 1, iy, seed);
-  const c = hash2(ix, iy + 1, seed);
-  const d = hash2(ix + 1, iy + 1, seed);
-
-  return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+// Polynomial smooth minimum to blend multi-front waves without hard Voronoi creases
+function smin(a, b, k = 0.085) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
 }
 
-function fbm2D(x, y, seed, octaves = 5) {
+function perlin2D(x, y, seed) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const dx = x - ix;
+  const dy = y - iy;
+  const fx = fade(dx);
+  const fy = fade(dy);
+
+  const g00 = gradHash2(ix, iy, seed);
+  const g10 = gradHash2(ix + 1, iy, seed);
+  const g01 = gradHash2(ix, iy + 1, seed);
+  const g11 = gradHash2(ix + 1, iy + 1, seed);
+
+  const d00 = g00[0] * dx + g00[1] * dy;
+  const d10 = g10[0] * (dx - 1) + g10[1] * dy;
+  const d01 = g01[0] * dx + g01[1] * (dy - 1);
+  const d11 = g11[0] * (dx - 1) + g11[1] * (dy - 1);
+
+  const nx0 = lerp(d00, d10, fx);
+  const nx1 = lerp(d01, d11, fx);
+  return Math.max(0, Math.min(1, 0.5 + 0.707 * lerp(nx0, nx1, fy)));
+}
+
+const OCT_COS = Math.cos(0.64577); // ~37 deg rotation eliminates axis-aligned grid artifacts
+const OCT_SIN = Math.sin(0.64577);
+
+function fbm2D(x, y, seed, octaves = 4) {
   let sum = 0;
   let amp = 0.5;
-  let freq = 1;
   let norm = 0;
+  let px = x;
+  let py = y;
   for (let i = 0; i < octaves; i += 1) {
-    sum += amp * valueNoise2D(x * freq, y * freq, seed + i * 31);
+    sum += amp * perlin2D(px, py, seed + i * 37);
     norm += amp;
-    freq *= 2.03;
-    amp *= 0.52;
+    const rx = (px * OCT_COS - py * OCT_SIN) * 2.03 + 17.1;
+    const ry = (px * OCT_SIN + py * OCT_COS) * 2.03 + 31.7;
+    px = rx;
+    py = ry;
+    amp *= 0.5;
   }
   return sum / norm;
 }
 
-// Precompute a domain-warped multi-origin organic burn dissolve map once on load/resize
+// 9 staggered organic ignition fronts covering face, chest, shoulders, outer snake coils & lower edges
+const BURN_FRONTS = [
+  { x: 0.49, y: 0.25, delay: 0.0, speed: 0.92, p1: 0.4, p2: 1.9, p3: 0.7 }, // Face center
+  { x: 0.51, y: 0.48, delay: 0.07, speed: 0.96, p1: 1.2, p2: 0.3, p3: 2.1 }, // Chest
+  { x: 0.31, y: 0.39, delay: 0.14, speed: 0.88, p1: 2.1, p2: 1.1, p3: 0.4 }, // Left shoulder
+  { x: 0.71, y: 0.37, delay: 0.18, speed: 0.9, p1: 0.8, p2: 2.4, p3: 1.5 }, // Right shoulder / gopher
+  { x: 0.16, y: 0.34, delay: 0.26, speed: 0.84, p1: 1.7, p2: 0.9, p3: 2.8 }, // Outer left snake coil
+  { x: 0.84, y: 0.46, delay: 0.3, speed: 0.86, p1: 2.6, p2: 1.7, p3: 0.9 }, // Outer right snake coil
+  { x: 0.5, y: 0.1, delay: 0.22, speed: 0.82, p1: 0.3, p2: 2.1, p3: 1.1 }, // Hair crown
+  { x: 0.3, y: 0.82, delay: 0.36, speed: 0.88, p1: 1.9, p2: 0.5, p3: 2.3 }, // Lower left edge
+  { x: 0.72, y: 0.84, delay: 0.4, speed: 0.9, p1: 2.9, p2: 1.4, p3: 0.6 }, // Lower right edge
+];
+
+// Precompute multi-front organic burn arrival map once per load/resize
 function buildBurnField(bw, bh) {
   const field = new Float32Array(bw * bh);
-
-  // Multiple ignition seeds distributed across the portrait (face/chest, snake coils, gopher, torso)
-  const seeds = [
-    { x: 0.49, y: 0.34, w: 1.0 },
-    { x: 0.24, y: 0.44, w: 0.94 },
-    { x: 0.77, y: 0.39, w: 0.96 },
-    { x: 0.5, y: 0.79, w: 0.92 },
-    { x: 0.5, y: 0.14, w: 0.88 },
-  ];
-
   let minVal = Infinity;
   let maxVal = -Infinity;
 
@@ -97,55 +130,71 @@ function buildBurnField(bw, bh) {
     for (let x = 0; x < bw; x += 1) {
       const u = x / Math.max(1, bw - 1);
 
-      // Slight domain warp creates organic curling flame/paper edges
-      const wx = fbm2D(u * 4.2 + 1.7, v * 4.8 + 0.9, 11, 3) - 0.5;
-      const wy = fbm2D(u * 4.2 + 6.3, v * 4.8 + 3.1, 29, 3) - 0.5;
-      const warpedNoise = fbm2D(u * 5.6 + wx * 1.45, v * 6.4 + wy * 1.45, 73, 5);
+      // Gentle 2-octave domain warp keeps edges curling smoothly without folding/creasing
+      const wx = fbm2D(u * 2.4 + 1.3, v * 2.7 + 0.7, 13, 2) - 0.5;
+      const wy = fbm2D(u * 2.4 + 5.7, v * 2.7 + 2.9, 31, 2) - 0.5;
+      const noise = fbm2D(u * 3.8 + wx * 0.85, v * 4.2 + wy * 0.85, 79, 4);
 
-      let minDist = Infinity;
-      for (let s = 0; s < seeds.length; s += 1) {
-        const seed = seeds[s];
-        const dx = (u - seed.x) * 1.08;
-        const dy = (v - seed.y) * 1.18;
-        const dist = Math.hypot(dx, dy) / seed.w;
-        if (dist < minDist) minDist = dist;
+      let earliest = 10;
+      for (let f = 0; f < BURN_FRONTS.length; f += 1) {
+        const front = BURN_FRONTS[f];
+        const dx = (u - front.x) * 1.08;
+        const dy = (v - front.y) * 1.16;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+
+        // Multi-harmonic sinusoidal contour perturbation so fronts flow organically
+        const harmonic =
+          0.058 * Math.sin(3 * angle + front.p1) +
+          0.036 * Math.sin(5 * angle + front.p2) +
+          0.02 * Math.sin(7 * angle + front.p3);
+
+        const arrival =
+          front.delay + (dist + harmonic * Math.min(1, dist * 3.4)) / front.speed;
+        earliest = f === 0 ? arrival : smin(earliest, arrival, 0.085);
       }
 
-      // Combine warped procedural noise with multi-point organic ignition fronts
-      const combined = warpedNoise * 0.62 + Math.min(1, minDist * 1.65) * 0.38;
+      // Blend smoothly merged ignition waves with isotropic rotated FBM noise
+      const val = earliest * 0.66 + noise * 0.34;
       const idx = y * bw + x;
-      field[idx] = combined;
-      if (combined < minVal) minVal = combined;
-      if (combined > maxVal) maxVal = combined;
+      field[idx] = val;
+      if (val < minVal) minVal = val;
+      if (val > maxVal) maxVal = val;
     }
   }
 
-  // Normalize strictly to [0.09, 0.91] so p=0 is 100% unburned and p=1 is 100% burned
+  // Normalize strictly to [0.06, 0.94] so p=0 is 100% default and p=1 is 100% alternate
   const span = Math.max(0.0001, maxVal - minVal);
   for (let i = 0; i < field.length; i += 1) {
-    field[i] = 0.09 + ((field[i] - minVal) / span) * 0.82;
+    field[i] = 0.06 + ((field[i] - minVal) / span) * 0.88;
   }
 
   return field;
 }
 
-function easeInOutCubic(t) {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
 function computeDestRect(img, width, height, layerAlign) {
   const naturalRatio = img.naturalWidth / img.naturalHeight;
-  const isCompact = width < 1024;
+  const isMobile = width < 768;
+  const isTablet = width >= 768 && width < 1024;
 
-  // On desktop aim for ~91% visible subject height while clearing the fixed capsule navbar.
-  // On tablet/mobile cap horizontal span so the wider snake coils in profile-2.png never clip.
+  const targetRatio = isMobile
+    ? PORTRAIT_ALIGN.heightRatioMobile
+    : isTablet
+    ? PORTRAIT_ALIGN.heightRatioTablet
+    : PORTRAIT_ALIGN.heightRatioDesktop;
+
   const targetVisibleH = Math.min(
-    height * PORTRAIT_ALIGN.heightRatio,
+    height * targetRatio,
     Math.max(240, height - PORTRAIT_ALIGN.topClearancePx)
   );
   const rawHFromHeight = targetVisibleH / (1 - PORTRAIT_ALIGN.visibleTopRatio);
 
-  const maxAllowedWidth = isCompact ? width * 0.98 : Math.min(width * 0.78, 760);
+  // Give generous width so wide snake coils in profile-2.png never clip at shoulders
+  const maxAllowedWidth = isMobile
+    ? Math.min(width * 0.98, 430)
+    : isTablet
+    ? Math.min(width * 0.86, 620)
+    : Math.min(width * 0.72, 760);
   const rawWFromHeight = rawHFromHeight * naturalRatio;
 
   let baseW = rawWFromHeight;
@@ -163,6 +212,97 @@ function computeDestRect(img, width, height, layerAlign) {
   return { destX, destY, destW, destH };
 }
 
+// Compute tapered ribbon radius at point age, with easeInQuad burn-close retraction past 25% lifespan
+function getTrailRadius(ageMs, baseRadius) {
+  const u = ageMs / REVEAL_CONFIG.trailLingerMs;
+  if (u >= 1) return 0;
+  if (u <= 0.25) return baseRadius;
+  const t = (u - 0.25) / 0.75;
+  return baseRadius * (1 - t * t);
+}
+
+// Draw a fluid, organic, wave-modulated ribbon into an opaque white mask canvas (zero internal seams!)
+function drawOrganicTrailMask(mCtx, points, baseRadius, timeSec) {
+  if (points.length === 0) return { closingEnergy: 0 };
+
+  let maxClosingEnergy = 0;
+
+  mCtx.fillStyle = '#FFFFFF';
+  mCtx.beginPath();
+
+  const len = points.length;
+  for (let i = 0; i < len; i += 1) {
+    const pt = points[i];
+    const rBase = getTrailRadius(pt.ageMs, baseRadius);
+    if (rBase <= 0.6) continue;
+
+    const u = pt.ageMs / REVEAL_CONFIG.trailLingerMs;
+    if (u > 0.52) {
+      // Gentle amber ember pulse right before trailing tip burns closed
+      const closePulse = Math.sin(((u - 0.52) / 0.48) * Math.PI);
+      if (closePulse > maxClosingEnergy) maxClosingEnergy = closePulse;
+    }
+
+    // Taper newest head subtly like a sleek comet brush tip
+    const headFactor = len > 4 && i === len - 1 ? 0.92 : 1;
+    const wave =
+      1 +
+      0.13 * Math.sin(pt.seed * 1.15 + timeSec * 4.8) +
+      0.08 * Math.sin(pt.seed * 2.35 - timeSec * 3.4);
+    const r = Math.max(0.8, rBase * headFactor * wave);
+
+    // Build organic 10-sided wave-perturbed blob so merged stroke feels like living flame
+    const sides = 10;
+    const pPrev = points[Math.max(0, i - 1)];
+    const pNext = points[Math.min(len - 1, i + 1)];
+    const vx = pNext.x - pPrev.x;
+    const vy = pNext.y - pPrev.y;
+    const vLen = Math.hypot(vx, vy);
+    const stretch = vLen > 1 ? Math.min(1.42, 1 + vLen * 0.024) : 1;
+    const moveAngle = vLen > 1 ? Math.atan2(vy, vx) : 0;
+    const cosA = Math.cos(moveAngle);
+    const sinA = Math.sin(moveAngle);
+
+    for (let s = 0; s <= sides; s += 1) {
+      const a = (s / sides) * Math.PI * 2;
+      const edgeWave =
+        1 +
+        0.1 * Math.sin(3 * a + pt.seed * 0.9 + timeSec * 4.2) +
+        0.06 * Math.cos(5 * a - pt.seed * 0.7 - timeSec * 3.1);
+      const lx = Math.cos(a) * r * stretch * edgeWave;
+      const ly = Math.sin(a) * r * edgeWave;
+      const px = pt.x + lx * cosA - ly * sinA;
+      const py = pt.y + lx * sinA + ly * cosA;
+      if (s === 0) mCtx.moveTo(px, py);
+      else mCtx.lineTo(px, py);
+    }
+    mCtx.closePath();
+
+    // Smoothly bridge consecutive points with a tapered quad so fast sweeps are always continuous
+    if (i > 0) {
+      const prev = points[i - 1];
+      const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+      if (dist > 0.8 && dist < 140) {
+        const prevR = Math.max(
+          0.8,
+          getTrailRadius(prev.ageMs, baseRadius) *
+            (1 + 0.1 * Math.sin(prev.seed * 1.15 + timeSec * 4.8))
+        );
+        const nx = -(pt.y - prev.y) / dist;
+        const ny = (pt.x - prev.x) / dist;
+        mCtx.moveTo(prev.x + nx * prevR, prev.y + ny * prevR);
+        mCtx.lineTo(pt.x + nx * r, pt.y + ny * r);
+        mCtx.lineTo(pt.x - nx * r, pt.y - ny * r);
+        mCtx.lineTo(prev.x - nx * prevR, prev.y - ny * prevR);
+        mCtx.closePath();
+      }
+    }
+  }
+
+  mCtx.fill('nonzero');
+  return { closingEnergy: maxClosingEnergy };
+}
+
 export default function HeroPortraitReveal({
   interactionRef,
   isFullReveal = false,
@@ -175,7 +315,6 @@ export default function HeroPortraitReveal({
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  // All animation state kept in refs for a single managed 60fps requestAnimationFrame loop
   const engineRef = useRef({
     baseImg: null,
     auraImg: null,
@@ -183,6 +322,9 @@ export default function HeroPortraitReveal({
     auraBuffer: null,
     silhouetteBuffer: null,
     maskBuffer: null,
+    rimBuffer: null,
+    innerEdgeBuffer: null,
+    glowBuffer: null, // 1x CSS res for fast Safari-safe warm amber shadow blur
     compositeBuffer: null,
     burnMaskBuffer: null,
     burnEmberBuffer: null,
@@ -190,99 +332,58 @@ export default function HeroPortraitReveal({
     burnMaskImageData: null,
     burnEmberImageData: null,
     burnField: null,
-    burnBox: null, // { x, y, w, h, bw, bh }
+    burnBox: null,
     width: 0,
     height: 0,
     dpr: 1,
     destRectBase: null,
     destRectAura: null,
-    // Crosshair slide trail state (bidirectional, zero rings, immediate smooth decay)
+    // Fluid crosshair trail state
     trailPoints: [],
     lastPointerX: 0,
     lastPointerY: 0,
     hasLastPointer: false,
-    brushRadius: 150,
-    // Mode & organic burn transition state
-    activeMode: isFullReveal ? 'aura' : 'base', // settled photo when not burning
-    burnActive: false,
-    burnFrom: 'base',
-    burnTo: 'aura',
-    burnProgress: 0,
-    burnTarget: 1,
-    burnInvertNoise: false,
-    // Frame scheduling
+    seedCounter: 0,
+    // Slow bidirectional burn progress (0 = 100% default, 1 = 100% aura)
+    burnProgress: isFullReveal ? 1 : 0,
+    burnTarget: isFullReveal ? 1 : 0,
     rafId: null,
     lastTime: 0,
     reducedMotion: false,
     scheduleFrame: null,
   });
 
-  // Track prefers-reduced-motion changes
+  // Track prefers-reduced-motion dynamically
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = (e) => {
       setReducedMotion(e.matches);
-      const engine = engineRef.current;
-      engine.reducedMotion = e.matches;
+      engineRef.current.reducedMotion = e.matches;
       if (e.matches) {
-        engine.trailPoints = [];
-        engine.hasLastPointer = false;
-        if (engine.burnActive) {
-          engine.activeMode = engine.burnTarget >= 0.5 ? engine.burnTo : engine.burnFrom;
-          engine.burnActive = false;
-          engine.burnProgress = 0;
-        }
+        engineRef.current.trailPoints = [];
+        engineRef.current.hasLastPointer = false;
       }
-      engine.scheduleFrame?.();
+      engineRef.current.scheduleFrame?.();
     };
     engineRef.current.reducedMotion = mq.matches;
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Trigger bidirectional organic burn transition when "Show Aura" toggles
+  // Reverse/continue smoothly from exact current burnProgress whenever button toggles
   useEffect(() => {
     const engine = engineRef.current;
-    const desiredMode = isFullReveal ? 'aura' : 'base';
-
-    if (engine.reducedMotion) {
-      engine.activeMode = desiredMode;
-      engine.burnActive = false;
-      engine.burnProgress = 0;
+    const nextTarget = isFullReveal ? 1 : 0;
+    if (nextTarget !== engine.burnTarget) {
+      engine.burnTarget = nextTarget;
+      // Clear lingering pointer ribbon so burn wave reads cleanly
       engine.trailPoints = [];
       engine.hasLastPointer = false;
-      engine.scheduleFrame?.();
-      return;
-    }
-
-    if (engine.burnActive) {
-      // Mid-burn rapid toggle: smoothly reverse back or resume forward without jumping
-      if (desiredMode === engine.burnTo) {
-        engine.burnTarget = 1;
-      } else {
-        engine.burnTarget = 0;
-      }
-      engine.scheduleFrame?.();
-      return;
-    }
-
-    if (desiredMode !== engine.activeMode) {
-      // Clear any active hover trail so it never clashes with the burn transition
-      engine.trailPoints = [];
-      engine.hasLastPointer = false;
-
-      engine.burnFrom = engine.activeMode;
-      engine.burnTo = desiredMode;
-      engine.burnProgress = 0;
-      engine.burnTarget = 1;
-      engine.burnInvertNoise = desiredMode === 'base';
-      engine.burnActive = true;
       engine.lastTime = 0;
       engine.scheduleFrame?.();
     }
   }, [isFullReveal]);
 
-  // Preload portraits and manage single 60fps Canvas 2D compositing loop
   useEffect(() => {
     const wrapper = wrapperRef.current;
     const canvas = canvasRef.current;
@@ -299,6 +400,9 @@ export default function HeroPortraitReveal({
     engine.auraBuffer = createOffscreen();
     engine.silhouetteBuffer = createOffscreen();
     engine.maskBuffer = createOffscreen();
+    engine.rimBuffer = createOffscreen();
+    engine.innerEdgeBuffer = createOffscreen();
+    engine.glowBuffer = createOffscreen();
     engine.compositeBuffer = createOffscreen();
     engine.burnMaskBuffer = createOffscreen();
     engine.burnEmberBuffer = createOffscreen();
@@ -306,12 +410,7 @@ export default function HeroPortraitReveal({
 
     const bakeBuffers = () => {
       const { width, height, dpr, baseImg, auraImg } = engine;
-      if (
-        !width ||
-        !height ||
-        !baseImg?.naturalWidth ||
-        !auraImg?.naturalWidth
-      ) {
+      if (!width || !height || !baseImg?.naturalWidth || !auraImg?.naturalWidth) {
         return;
       }
 
@@ -326,6 +425,8 @@ export default function HeroPortraitReveal({
         engine.auraBuffer,
         engine.silhouetteBuffer,
         engine.maskBuffer,
+        engine.rimBuffer,
+        engine.innerEdgeBuffer,
         engine.compositeBuffer,
         engine.burnLayerBuffer,
       ]) {
@@ -333,12 +434,11 @@ export default function HeroPortraitReveal({
         buf.height = ph;
       }
 
-      engine.brushRadius = Math.max(
-        REVEAL_CONFIG.minBrushRadius,
-        Math.min(REVEAL_CONFIG.maxBrushRadius, height * REVEAL_CONFIG.brushRadiusRatio)
-      );
+      // Soft outer amber halo stays 1x CSS size (4× faster blur, zero Safari ctx.filter dependency)
+      engine.glowBuffer.width = Math.max(1, Math.round(width));
+      engine.glowBuffer.height = Math.max(1, Math.round(height));
 
-      // Base portrait (Foto 1) — completely pure, zero yellow aura
+      // Default portrait (profile-1.png)
       const baseRect = computeDestRect(baseImg, width, height, PORTRAIT_ALIGN.base);
       engine.destRectBase = baseRect;
       const bCtx = engine.baseBuffer.getContext('2d');
@@ -348,7 +448,7 @@ export default function HeroPortraitReveal({
       bCtx.imageSmoothingQuality = 'high';
       bCtx.drawImage(baseImg, baseRect.destX, baseRect.destY, baseRect.destW, baseRect.destH);
 
-      // Alternate portrait (Foto 2 with Python snake & blue Golang mascot) — pure, zero persistent aura
+      // Alternate portrait (profile-2.png with Python snake & blue Golang mascot)
       const auraRect = computeDestRect(auraImg, width, height, PORTRAIT_ALIGN.aura);
       engine.destRectAura = auraRect;
       const aCtx = engine.auraBuffer.getContext('2d');
@@ -358,18 +458,18 @@ export default function HeroPortraitReveal({
       aCtx.imageSmoothingQuality = 'high';
       aCtx.drawImage(auraImg, auraRect.destX, auraRect.destY, auraRect.destW, auraRect.destH);
 
-      // Combined alpha silhouette (used only during active burn so ember fire hugs both portraits)
+      // Combined alpha silhouette so burn embers stay neatly attached to both portraits
       const sCtx = engine.silhouetteBuffer.getContext('2d');
       sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       sCtx.clearRect(0, 0, width, height);
       sCtx.drawImage(baseImg, baseRect.destX, baseRect.destY, baseRect.destW, baseRect.destH);
       sCtx.drawImage(auraImg, auraRect.destX, auraRect.destY, auraRect.destW, auraRect.destH);
 
-      // Compute tight visible portrait bounding box for crisp, fast offscreen burn noise field
-      const left = Math.max(0, Math.floor(Math.min(baseRect.destX, auraRect.destX) - 10));
+      // Tight visible bounding box for crisp, fast multi-front organic burn map
+      const left = Math.max(0, Math.floor(Math.min(baseRect.destX, auraRect.destX) - 12));
       const right = Math.min(
         width,
-        Math.ceil(Math.max(baseRect.destX + baseRect.destW, auraRect.destX + auraRect.destW) + 10)
+        Math.ceil(Math.max(baseRect.destX + baseRect.destW, auraRect.destX + auraRect.destW) + 12)
       );
       const top = Math.max(
         0,
@@ -383,10 +483,9 @@ export default function HeroPortraitReveal({
       const boxW = Math.max(120, right - left);
       const boxH = Math.max(120, height - top);
 
-      // Cap noise map resolution for locked 60fps across all hardware while staying crisp
-      const scaleFactor = Math.min(0.72, 340 / boxW, 420 / boxH);
-      const bw = Math.max(140, Math.round(boxW * scaleFactor));
-      const bh = Math.max(160, Math.round(boxH * scaleFactor));
+      const scaleFactor = Math.min(0.76, 380 / boxW, 460 / boxH);
+      const bw = Math.max(160, Math.round(boxW * scaleFactor));
+      const bh = Math.max(180, Math.round(boxH * scaleFactor));
 
       engine.burnBox = { x: left, y: top, w: boxW, h: boxH, bw, bh };
       engine.burnMaskBuffer.width = bw;
@@ -401,89 +500,186 @@ export default function HeroPortraitReveal({
       engine.burnField = buildBurnField(bw, bh);
     };
 
-    const getBufferForMode = (mode) =>
-      mode === 'aura' ? engine.auraBuffer : engine.baseBuffer;
+    // Draw the 3-layer luminous golden-yellow burn rim around the MERGED maskBuffer (zero internal seams!)
+    const renderMergedTrailBurnEdge = (pw, ph, closingEnergy) => {
+      const { width, height, dpr, maskBuffer, rimBuffer, innerEdgeBuffer, glowBuffer } = engine;
+      const pulseBoost = 1 + closingEnergy * 0.34;
 
-    const renderBurnFrame = (pw, ph) => {
+      // Layer 1: Outer Warm Ember Halo (rgba(255, 175, 0, 0.55) @ blur 24 + rgba(255, 212, 0, 0.80) @ blur 10)
+      const gCtx = glowBuffer.getContext('2d');
+      gCtx.setTransform(1, 0, 0, 1, 0, 0);
+      gCtx.globalCompositeOperation = 'source-over';
+      gCtx.clearRect(0, 0, glowBuffer.width, glowBuffer.height);
+
+      gCtx.save();
+      gCtx.shadowColor = 'rgba(255, 175, 0, 0.55)';
+      gCtx.shadowBlur = 24;
+      gCtx.drawImage(maskBuffer, 0, 0, glowBuffer.width, glowBuffer.height);
+      gCtx.restore();
+
+      gCtx.save();
+      gCtx.shadowColor = 'rgba(255, 212, 0, 0.80)';
+      gCtx.shadowBlur = 10;
+      gCtx.drawImage(maskBuffer, 0, 0, glowBuffer.width, glowBuffer.height);
+      gCtx.restore();
+
+      // Carve inside of merged mask so glow radiates cleanly OUTWARD from the burn edge
+      gCtx.globalCompositeOperation = 'destination-out';
+      gCtx.drawImage(maskBuffer, 0, 0, glowBuffer.width, glowBuffer.height);
+      gCtx.globalCompositeOperation = 'source-over';
+
+      // Layer 2: Main Golden Burn Rim (#FFD400 dilated ~3.1px outward via 12 radial offsets)
+      const rCtx = rimBuffer.getContext('2d');
+      rCtx.setTransform(1, 0, 0, 1, 0, 0);
+      rCtx.globalCompositeOperation = 'source-over';
+      rCtx.clearRect(0, 0, pw, ph);
+
+      rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const nRim = REVEAL_CONFIG.rimOffsetCount;
+      const rRim = REVEAL_CONFIG.rimRadiusPx;
+      for (let k = 0; k < nRim; k += 1) {
+        const ang = (k / nRim) * Math.PI * 2;
+        rCtx.drawImage(
+          maskBuffer,
+          Math.cos(ang) * rRim,
+          Math.sin(ang) * rRim,
+          width,
+          height
+        );
+      }
+      rCtx.setTransform(1, 0, 0, 1, 0, 0);
+      rCtx.globalCompositeOperation = 'source-in';
+      rCtx.fillStyle = '#FFD400';
+      rCtx.fillRect(0, 0, pw, ph);
+      rCtx.globalCompositeOperation = 'destination-out';
+      rCtx.drawImage(maskBuffer, 0, 0);
+      rCtx.globalCompositeOperation = 'source-over';
+
+      // Layer 3: Hot Pale-Gold Inner Edge (#FFF3A3 razor-thin ~1px right along cut line)
+      const eCtx = innerEdgeBuffer.getContext('2d');
+      eCtx.setTransform(1, 0, 0, 1, 0, 0);
+      eCtx.globalCompositeOperation = 'source-over';
+      eCtx.clearRect(0, 0, pw, ph);
+
+      eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const nInner = REVEAL_CONFIG.innerEdgeOffsetCount;
+      const rInner = REVEAL_CONFIG.innerEdgeRadiusPx;
+      for (let k = 0; k < nInner; k += 1) {
+        const ang = (k / nInner) * Math.PI * 2;
+        eCtx.drawImage(
+          maskBuffer,
+          Math.cos(ang) * rInner,
+          Math.sin(ang) * rInner,
+          width,
+          height
+        );
+      }
+      eCtx.setTransform(1, 0, 0, 1, 0, 0);
+      eCtx.globalCompositeOperation = 'source-in';
+      eCtx.fillStyle = '#FFF3A3';
+      eCtx.fillRect(0, 0, pw, ph);
+      eCtx.globalCompositeOperation = 'destination-out';
+      eCtx.drawImage(maskBuffer, 0, 0);
+      eCtx.globalCompositeOperation = 'source-over';
+
+      // Clip all 3 fiery edge layers strictly to portrait silhouette so empty sky stays clean
+      const lCtx = engine.burnLayerBuffer.getContext('2d');
+      lCtx.setTransform(1, 0, 0, 1, 0, 0);
+      lCtx.globalCompositeOperation = 'source-over';
+      lCtx.clearRect(0, 0, pw, ph);
+      lCtx.drawImage(engine.silhouetteBuffer, 0, 0);
+
+      lCtx.globalCompositeOperation = 'source-in';
+      lCtx.drawImage(glowBuffer, 0, 0, pw, ph);
+      lCtx.drawImage(rimBuffer, 0, 0);
+      lCtx.drawImage(innerEdgeBuffer, 0, 0);
+      lCtx.globalCompositeOperation = 'source-over';
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = Math.min(1, 0.96 * pulseBoost);
+      ctx.drawImage(engine.burnLayerBuffer, 0, 0);
+
+      // Subtle glowing pulse right as the ribbon burns closed
+      if (closingEnergy > 0.05) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.24 * closingEnergy;
+        ctx.drawImage(engine.burnLayerBuffer, 0, 0);
+      }
+      ctx.restore();
+    };
+
+    const renderBurnTransition = (pw, ph) => {
       const box = engine.burnBox;
       const field = engine.burnField;
       if (!box || !field) return;
 
+      const p = engine.burnProgress;
       const { bw, bh } = box;
-      const easedP = easeInOutCubic(Math.max(0, Math.min(1, engine.burnProgress)));
 
-      // Soft envelope guarantees 0.000 ember glow at both p=0 and p=1 (no lingering yellow!)
-      const emberEnv =
-        smoothstep(0.0, 0.09, engine.burnProgress) *
-        smoothstep(1.0, 0.89, engine.burnProgress);
+      // Keep radiant golden-yellow burn rim glowing throughout the entire transition;
+      // gently fade to 0 in the very start [0..0.05] and final 10% [0.90..1.00]
+      const emberEnv = smoothstep(0.0, 0.05, p) * smoothstep(1.0, 0.9, p);
 
       const maskPixels = engine.burnMaskImageData.data;
       const emberPixels = engine.burnEmberImageData.data;
-
       const edge = REVEAL_CONFIG.burnEdgeHalfWidth;
       const backW = REVEAL_CONFIG.burnEmberBackWidth;
       const frontW = REVEAL_CONFIG.burnEmberFrontWidth;
-      const invert = engine.burnInvertNoise;
 
       for (let i = 0; i < field.length; i += 1) {
-        const nVal = invert ? 1 - field[i] : field[i];
-        const d = nVal - easedP;
+        const d = field[i] - p;
         const pIdx = i * 4;
 
-        // Smooth organic dissolve mask for incoming portrait (toBuffer)
-        let toAlpha;
-        if (d <= -edge) {
-          toAlpha = 255;
-        } else if (d >= edge) {
-          toAlpha = 0;
-        } else {
-          toAlpha = Math.round((1 - smoothstep(-edge, edge, d)) * 255);
-        }
+        // Aura portrait mask (1 = revealed aura, 0 = default portrait)
+        let auraAlpha;
+        if (d <= -edge) auraAlpha = 255;
+        else if (d >= edge) auraAlpha = 0;
+        else auraAlpha = Math.round((1 - smoothstep(-edge, edge, d)) * 255);
 
         maskPixels[pIdx] = 255;
         maskPixels[pIdx + 1] = 255;
         maskPixels[pIdx + 2] = 255;
-        maskPixels[pIdx + 3] = toAlpha;
+        maskPixels[pIdx + 3] = auraAlpha;
 
-        // Thin glowing organic burn ember seam (gold -> bright yellow -> amber -> toasted edge)
+        // Multi-band golden-yellow -> amber -> pale-gold ember perimeter along moving wave
         if (emberEnv > 0.002 && d > -backW && d < frontW) {
           let r = 0;
           let g = 0;
           let b = 0;
           let a = 0;
 
-          if (d >= -0.015 && d <= 0.013) {
-            // Blazing white-gold to electric gold core right along the burning seam
-            const coreT = 1 - Math.abs(d + 0.001) / 0.015;
+          if (d >= -0.014 && d <= 0.014) {
+            // Hot pale-gold (#FFF3A3) -> crisp electric gold (#FFD400) right along burn seam
+            const coreT = 1 - Math.abs(d) / 0.014;
             r = 255;
-            g = Math.round(lerp(208, 246, coreT));
-            b = Math.round(lerp(18, 178, coreT));
-            a = Math.round((0.88 + 0.12 * coreT) * emberEnv * 255);
-          } else if (d < -0.015) {
-            // Trailing golden -> vivid amber glow fading smoothly into revealed photo
-            const t = (-d - 0.015) / (backW - 0.015);
-            const falloff = Math.pow(1 - t, 1.55);
-            r = Math.round(lerp(255, 212, t));
-            g = Math.round(lerp(196, 86, t));
-            b = Math.round(lerp(12, 0, t));
-            a = Math.round(falloff * 0.85 * emberEnv * 255);
+            g = Math.round(lerp(212, 243, coreT));
+            b = Math.round(lerp(0, 163, coreT));
+            a = Math.round((0.92 + 0.08 * coreT) * emberEnv * 255);
+          } else if (d < -0.014) {
+            // Warm amber inner glow trailing into the revealed portrait
+            const t = (-d - 0.014) / (backW - 0.014);
+            const falloff = Math.pow(1 - t, 1.5);
+            r = Math.round(lerp(255, 224, t));
+            g = Math.round(lerp(202, 108, t));
+            b = Math.round(lerp(8, 0, t));
+            a = Math.round(falloff * 0.88 * emberEnv * 255);
           } else {
-            // Leading amber-orange -> subtle dark toasted scorch seam on unburned edge
-            const t = (d - 0.013) / (frontW - 0.013);
-            if (t < 0.56) {
-              const hotT = t / 0.56;
-              const falloff = 1 - hotT * 0.5;
-              r = Math.round(lerp(255, 218, hotT));
-              g = Math.round(lerp(192, 74, hotT));
+            // Leading golden-amber flame glow -> subtle toasted seam on unburned edge
+            const t = (d - 0.014) / (frontW - 0.014);
+            if (t < 0.62) {
+              const hotT = t / 0.62;
+              r = Math.round(lerp(255, 232, hotT));
+              g = Math.round(lerp(196, 88, hotT));
               b = Math.round(lerp(0, 6, hotT));
-              a = Math.round(falloff * 0.82 * emberEnv * 255);
+              a = Math.round((1 - hotT * 0.45) * 0.86 * emberEnv * 255);
             } else {
-              const charT = (t - 0.56) / 0.44;
-              const falloff = Math.pow(1 - charT, 1.4);
-              r = Math.round(lerp(96, 36, charT));
-              g = Math.round(lerp(36, 14, charT));
+              const charT = (t - 0.62) / 0.38;
+              r = Math.round(lerp(110, 38, charT));
+              g = Math.round(lerp(42, 14, charT));
               b = Math.round(lerp(6, 4, charT));
-              a = Math.round(falloff * 0.52 * emberEnv * 255);
+              a = Math.round(Math.pow(1 - charT, 1.4) * 0.48 * emberEnv * 255);
             }
           }
 
@@ -496,21 +692,16 @@ export default function HeroPortraitReveal({
         }
       }
 
-      const bmCtx = engine.burnMaskBuffer.getContext('2d');
-      bmCtx.putImageData(engine.burnMaskImageData, 0, 0);
+      engine.burnMaskBuffer.getContext('2d').putImageData(engine.burnMaskImageData, 0, 0);
+      engine.burnEmberBuffer.getContext('2d').putImageData(engine.burnEmberImageData, 0, 0);
 
-      const beCtx = engine.burnEmberBuffer.getContext('2d');
-      beCtx.putImageData(engine.burnEmberImageData, 0, 0);
+      const { dpr } = engine;
 
-      const fromBuf = getBufferForMode(engine.burnFrom);
-      const toBuf = getBufferForMode(engine.burnTo);
-      const { dpr, width, height } = engine;
-
-      // Step 1: Draw outgoing portrait with organic burn holes cleanly carved out (true alpha dissolve)
+      // 1) Draw base portrait (default) with burning holes carved out cleanly
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, pw, ph);
-      ctx.drawImage(fromBuf, 0, 0);
+      ctx.drawImage(engine.baseBuffer, 0, 0);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.globalCompositeOperation = 'destination-out';
@@ -518,25 +709,23 @@ export default function HeroPortraitReveal({
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(engine.burnMaskBuffer, box.x, box.y, box.w, box.h);
 
-      // Step 2: Compose incoming portrait clipped strictly by the matching organic burn mask
+      // 2) Composite aura portrait inside matching organic fronts
       const cCtx = engine.compositeBuffer.getContext('2d');
       cCtx.setTransform(1, 0, 0, 1, 0, 0);
       cCtx.globalCompositeOperation = 'source-over';
       cCtx.clearRect(0, 0, pw, ph);
-      cCtx.drawImage(toBuf, 0, 0);
-
+      cCtx.drawImage(engine.auraBuffer, 0, 0);
       cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cCtx.globalCompositeOperation = 'destination-in';
       cCtx.imageSmoothingEnabled = true;
       cCtx.imageSmoothingQuality = 'high';
       cCtx.drawImage(engine.burnMaskBuffer, box.x, box.y, box.w, box.h);
 
-      // Layer masked incoming portrait into the carved regions using true alpha union
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(engine.compositeBuffer, 0, 0);
 
-      // Step 3: Draw ember fire strictly masked to the portrait silhouette so it never bleeds into empty sky
+      // 3) Luminous golden ember glow strictly hugs portrait silhouette (fades cleanly to 0 at 0.90 -> 1.0)
       if (emberEnv > 0.002) {
         const lCtx = engine.burnLayerBuffer.getContext('2d');
         lCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -554,10 +743,9 @@ export default function HeroPortraitReveal({
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(engine.burnLayerBuffer, 0, 0);
-
-        // Delicate additive glow pass during active burn only (fades to 0 at p=0 and p=1)
+        // Subtle radiant bloom during active burn only
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.28 * emberEnv;
+        ctx.globalAlpha = 0.3 * emberEnv;
         ctx.drawImage(engine.burnLayerBuffer, 0, 0);
         ctx.restore();
       }
@@ -567,72 +755,78 @@ export default function HeroPortraitReveal({
       engine.rafId = null;
       if (disposed || !engine.width || !engine.height) return;
 
-      const dt = engine.lastTime
-        ? Math.min(0.05, Math.max(0.001, (timestamp - engine.lastTime) / 1000))
-        : 1 / 60;
+      const dtMs = engine.lastTime
+        ? Math.min(50, Math.max(1, timestamp - engine.lastTime))
+        : 16.67;
       engine.lastTime = timestamp;
+      const timeSec = timestamp * 0.001;
 
-      const { dpr } = engine;
-      const pw = Math.round(engine.width * dpr);
-      const ph = Math.round(engine.height * dpr);
+      const { width, height, dpr } = engine;
+      const pw = Math.round(width * dpr);
+      const ph = Math.round(height * dpr);
 
-      // Branch A: Organic multi-origin noise burn transition (Foto 1 ↔ Foto 2)
-      if (engine.burnActive && engine.burnBox && engine.burnField) {
-        const step = dt / REVEAL_CONFIG.burnDurationSec;
-        if (engine.burnTarget >= 1) {
-          engine.burnProgress = Math.min(1, engine.burnProgress + step);
+      // Step burn progress smoothly forward (~4.2s) or backward (~4.0s)
+      const isTransitioning = Math.abs(engine.burnTarget - engine.burnProgress) > 0.0005;
+      if (isTransitioning) {
+        const dur = engine.reducedMotion
+          ? REVEAL_CONFIG.reducedMotionFadeMs
+          : engine.burnTarget > engine.burnProgress
+          ? REVEAL_CONFIG.showAuraDurationMs
+          : REVEAL_CONFIG.showDefaultDurationMs;
+        const delta = dtMs / dur;
+        if (engine.burnTarget > engine.burnProgress) {
+          engine.burnProgress = Math.min(engine.burnTarget, engine.burnProgress + delta);
         } else {
-          engine.burnProgress = Math.max(0, engine.burnProgress - step);
+          engine.burnProgress = Math.max(engine.burnTarget, engine.burnProgress - delta);
         }
+      }
 
-        renderBurnFrame(pw, ph);
-
-        if (engine.burnTarget >= 1 && engine.burnProgress >= 1) {
-          engine.activeMode = engine.burnTo;
-          engine.burnActive = false;
-          engine.burnProgress = 0;
-          // Final pure settled paint (guaranteed 0% yellow ember / aura residue)
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, pw, ph);
-          ctx.drawImage(getBufferForMode(engine.activeMode), 0, 0);
+      // Reduced motion fallback: gentle crossfade
+      if (engine.reducedMotion) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, pw, ph);
+        if (engine.burnProgress < 0.999) {
+          ctx.globalAlpha = 1 - engine.burnProgress;
+          ctx.drawImage(engine.baseBuffer, 0, 0);
+        }
+        if (engine.burnProgress > 0.001) {
+          ctx.globalAlpha = engine.burnProgress;
+          ctx.drawImage(engine.auraBuffer, 0, 0);
+        }
+        ctx.globalAlpha = 1;
+        if (isTransitioning && !disposed) {
+          engine.rafId = requestAnimationFrame(drawFrame);
+        } else {
           engine.lastTime = 0;
-          return;
         }
+        return;
+      }
 
-        if (engine.burnTarget <= 0 && engine.burnProgress <= 0) {
-          engine.activeMode = engine.burnFrom;
-          engine.burnActive = false;
-          engine.burnProgress = 0;
-          // Final pure settled paint (guaranteed 0% yellow ember / aura residue)
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, pw, ph);
-          ctx.drawImage(getBufferForMode(engine.activeMode), 0, 0);
-          engine.lastTime = 0;
-          return;
-        }
-
+      // Branch A: Multi-front organic burn transition active (0 < burnProgress < 1)
+      if (engine.burnProgress > 0.0005 && engine.burnProgress < 0.9995) {
+        renderBurnTransition(pw, ph);
         if (!disposed) {
           engine.rafId = requestAnimationFrame(drawFrame);
         }
         return;
       }
 
-      // Branch B: Pure settled base + bidirectional crosshair slide trail (no yellow ring, no yellow aura!)
-      const activeBuf = getBufferForMode(engine.activeMode);
-      const revealBuf =
-        engine.activeMode === 'aura' ? engine.baseBuffer : engine.auraBuffer;
+      // Branch B: Settled cleanly at 0 (Default) or 1 (Aura) + fluid organic golden burn ribbon trail
+      const isAuraSettled = engine.burnProgress >= 0.9995;
+      const activeBuf = isAuraSettled ? engine.auraBuffer : engine.baseBuffer;
+      const revealBuf = isAuraSettled ? engine.baseBuffer : engine.auraBuffer;
 
-      // Age every trail stamp immediately from its creation frame for silky continuous decay
-      const life = REVEAL_CONFIG.trailLifetimeSec;
-      const aliveStamps = [];
+      // Age trail points smoothly (retire once older than trailLingerMs = 1350ms)
+      const alive = [];
       for (let i = 0; i < engine.trailPoints.length; i += 1) {
         const pt = engine.trailPoints[i];
-        pt.age += dt;
-        if (pt.age < life) {
-          aliveStamps.push(pt);
+        pt.ageMs += dtMs;
+        if (pt.ageMs < REVEAL_CONFIG.trailLingerMs) {
+          alive.push(pt);
         }
       }
-      engine.trailPoints = aliveStamps;
+      engine.trailPoints = alive;
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
@@ -641,40 +835,26 @@ export default function HeroPortraitReveal({
         ctx.drawImage(activeBuf, 0, 0);
       }
 
-      if (aliveStamps.length > 0 && revealBuf && !engine.reducedMotion) {
-        // Freshly clear mask buffer each frame: eliminates 8-bit ghosting/smudges completely
+      if (alive.length > 0 && revealBuf) {
+        const baseRadius =
+          width < 768
+            ? REVEAL_CONFIG.baseTrailRadiusMobile
+            : REVEAL_CONFIG.baseTrailRadiusDesktop;
+
+        // 1) Paint merged organic ribbon onto fresh maskBuffer (no internal overlapping seams!)
         const mCtx = engine.maskBuffer.getContext('2d');
         mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         mCtx.globalCompositeOperation = 'source-over';
-        mCtx.clearRect(0, 0, engine.width, engine.height);
+        mCtx.clearRect(0, 0, width, height);
 
-        for (let i = 0; i < aliveStamps.length; i += 1) {
-          const pt = aliveStamps[i];
-          const progress = pt.age / life;
-          const remaining = Math.max(0, 1 - progress);
-          // Smooth ease-out opacity + gentle radius contraction as trail dissolves
-          const alpha = remaining * remaining * 0.96 * pt.strength;
-          if (alpha <= 0.004) continue;
+        const { closingEnergy } = drawOrganicTrailMask(mCtx, alive, baseRadius, timeSec);
 
-          const r = engine.brushRadius * (0.74 + 0.26 * remaining);
-          const grad = mCtx.createRadialGradient(pt.x, pt.y, r * 0.08, pt.x, pt.y, r);
-          grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
-          grad.addColorStop(0.45, `rgba(255, 255, 255, ${alpha * 0.84})`);
-          grad.addColorStop(0.76, `rgba(255, 255, 255, ${alpha * 0.28})`);
-          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-
-          mCtx.fillStyle = grad;
-          mCtx.beginPath();
-          mCtx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-          mCtx.fill();
-        }
-
-        // True bidirectional alpha dissolve: carve active photo along mask (so snake/gopher vanish smoothly too!)
+        // 2) Carve active portrait cleanly where organic ribbon reveals the alternate portrait
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = 'destination-out';
         ctx.drawImage(engine.maskBuffer, 0, 0);
 
-        // Composite target portrait through soft feathered mask (NO glow/ring/border!)
+        // 3) Composite alternate portrait strictly through the merged ribbon mask
         const cCtx = engine.compositeBuffer.getContext('2d');
         cCtx.setTransform(1, 0, 0, 1, 0, 0);
         cCtx.globalCompositeOperation = 'source-over';
@@ -687,11 +867,14 @@ export default function HeroPortraitReveal({
         ctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(engine.compositeBuffer, 0, 0);
 
+        // 4) Render 3-layer golden-yellow burn edge outward from the MERGED ribbon boundary
+        renderMergedTrailBurnEdge(pw, ph, closingEnergy);
+
         if (!disposed) {
           engine.rafId = requestAnimationFrame(drawFrame);
         }
       } else {
-        // Completely settled — stop RAF loop for 0% idle CPU usage
+        // Completely idle — pause RAF loop for 0% CPU consumption
         engine.lastTime = 0;
       }
     };
@@ -723,7 +906,6 @@ export default function HeroPortraitReveal({
     const ro = new ResizeObserver(handleResize);
     ro.observe(wrapper);
 
-    // Preload both portrait PNGs before fading in the canvas
     let loadedCount = 0;
     const onAssetReady = () => {
       loadedCount += 1;
@@ -776,16 +958,17 @@ export default function HeroPortraitReveal({
       );
     };
 
-    const pushTrailStamp = (x, y, strength = 1) => {
-      engine.trailPoints.push({ x, y, age: 0, strength });
-      if (engine.trailPoints.length > REVEAL_CONFIG.maxTrailStamps) {
-        engine.trailPoints.splice(0, engine.trailPoints.length - REVEAL_CONFIG.maxTrailStamps);
+    const pushTrailPoint = (x, y) => {
+      engine.seedCounter += 1;
+      engine.trailPoints.push({ x, y, ageMs: 0, seed: engine.seedCounter });
+      if (engine.trailPoints.length > REVEAL_CONFIG.maxTrailPoints) {
+        engine.trailPoints.splice(0, engine.trailPoints.length - REVEAL_CONFIG.maxTrailPoints);
       }
     };
 
     const recordPointerPath = (x, y) => {
       if (!engine.hasLastPointer) {
-        pushTrailStamp(x, y, 0.92);
+        pushTrailPoint(x, y);
         engine.lastPointerX = x;
         engine.lastPointerY = y;
         engine.hasLastPointer = true;
@@ -796,39 +979,25 @@ export default function HeroPortraitReveal({
       const dy = y - engine.lastPointerY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist < 4) {
-        // Refresh the active head gently without stacking duplicate opaque blobs
-        const last = engine.trailPoints[engine.trailPoints.length - 1];
-        if (last) {
-          last.x = x;
-          last.y = y;
-          last.age = Math.min(last.age, 0.04);
-        }
-        return;
-      }
+      if (dist < 2.5) return;
 
-      // Interpolate stamps along fast slides so the trail stays silky & unbroken
-      const step = REVEAL_CONFIG.stampSpacingPx;
-      const count = Math.min(10, Math.floor(dist / step));
+      // Interpolate every 7px during fast sweeps so the ribbon stays sleek & continuous
+      const step = REVEAL_CONFIG.sampleSpacingPx;
+      const count = Math.min(24, Math.floor(dist / step));
       for (let s = 1; s <= count; s += 1) {
         const t = s / Math.max(1, count);
-        pushTrailStamp(
-          engine.lastPointerX + dx * t,
-          engine.lastPointerY + dy * t,
-          0.95
-        );
+        pushTrailPoint(engine.lastPointerX + dx * t, engine.lastPointerY + dy * t);
       }
-
-      if (count === 0) {
-        pushTrailStamp(x, y, 0.92);
-      }
+      if (count === 0) pushTrailPoint(x, y);
 
       engine.lastPointerX = x;
       engine.lastPointerY = y;
     };
 
     const onPointerMove = (e) => {
-      if (engine.reducedMotion || engine.burnActive) return;
+      const isBurnRunning = engine.burnProgress > 0.001 && engine.burnProgress < 0.999;
+      if (engine.reducedMotion || isBurnRunning) return;
+
       const pt = toCanvasCoords(e.clientX, e.clientY);
       if (!pt.inside || !isInsidePortraitZone(pt.x, pt.y)) {
         engine.hasLastPointer = false;
@@ -844,7 +1013,8 @@ export default function HeroPortraitReveal({
     };
 
     const onPointerDown = (e) => {
-      if (e.pointerType === 'touch' && !engine.reducedMotion && !engine.burnActive) {
+      const isBurnRunning = engine.burnProgress > 0.001 && engine.burnProgress < 0.999;
+      if (e.pointerType === 'touch' && !engine.reducedMotion && !isBurnRunning) {
         const pt = toCanvasCoords(e.clientX, e.clientY);
         if (isInsidePortraitZone(pt.x, pt.y)) {
           engine.hasLastPointer = false;
@@ -885,7 +1055,6 @@ export default function HeroPortraitReveal({
       className="pointer-events-none absolute bottom-0 left-1/2 z-10 h-full w-full max-w-[1400px] -translate-x-1/2 overflow-visible"
       aria-hidden="true"
     >
-      {/* Instant first-paint fallback before dual offscreen buffers decode */}
       {!imagesReady && (
         <img
           src={PROFILE_DATA.defaultPhoto}

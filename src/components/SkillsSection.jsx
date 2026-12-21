@@ -13,7 +13,7 @@ export default function SkillsSection() {
     <section
       id="skills"
       tabIndex={-1}
-      className="relative overflow-hidden border-t border-[var(--rule)] bg-[var(--paper)] py-20 sm:py-28 outline-none"
+      className="relative overflow-hidden border-t border-[var(--rule)] bg-[var(--paper)] py-16 md:py-24 outline-none"
     >
       <TopographicContours variant="light" />
 
@@ -31,8 +31,8 @@ export default function SkillsSection() {
           </h2>
         </div>
 
-        {/* Part A: Hard Skills (3-Column Equal-Height HUD Grid) */}
-        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3 items-stretch">
+        {/* Part A: Hard Skills (1 col mobile, 2 cols tablet w/ 3rd spanning 2, 3 cols desktop) */}
+        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 items-stretch">
           {HARD_SKILL_GROUPS.map((group, idx) => {
             const Icon = CARD_ICONS[idx % CARD_ICONS.length];
             return (
@@ -41,7 +41,9 @@ export default function SkillsSection() {
                 data-reveal={revealState}
                 data-reveal-style="scan"
                 style={{ '--d': `${idx * 90}ms` }}
-                className="hud flex flex-col justify-between p-6"
+                className={`hud flex flex-col justify-between p-6 ${
+                  idx === 2 ? 'md:col-span-2 lg:col-span-1' : ''
+                }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-3">

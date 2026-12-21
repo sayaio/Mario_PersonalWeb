@@ -12,7 +12,7 @@ export default function AboutSection() {
     <section
       id="about"
       tabIndex={-1}
-      className="section-dark relative overflow-hidden bg-[var(--ink)] py-20 text-[var(--paper)] sm:py-28 outline-none"
+      className="section-dark relative overflow-hidden bg-[var(--ink)] py-16 md:py-24 text-[var(--paper)] outline-none"
     >
       <TopographicContours variant="dark" />
 
@@ -40,7 +40,7 @@ export default function AboutSection() {
               style={{ '--d': '80ms' }}
               className="hud hud-dark p-6 sm:p-8"
             >
-              <p className="prose-pretty text-base leading-[1.78] text-[var(--ink-muted-dark)] sm:text-[17px]">
+              <p className="prose-pretty max-w-3xl text-[clamp(0.95rem,1.2vw,1.125rem)] leading-[1.78] text-[var(--ink-muted-dark)]">
                 {ABOUT_DATA.body}
               </p>
             </div>

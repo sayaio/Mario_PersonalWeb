@@ -55,39 +55,52 @@ function ExperienceEntryCard({ entry, onOpenPhoto, revealState, index }) {
           <div
             className={`mt-5 ${
               isSingleImage
-                ? 'max-w-xs sm:max-w-sm'
-                : 'grid grid-cols-1 gap-3 sm:grid-cols-3'
+                ? entry.images[0].height > entry.images[0].width
+                  ? 'max-w-[260px] sm:max-w-[300px]'
+                  : 'max-w-md'
+                : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'
             }`}
           >
-            {entry.images.map((img, idx) => (
-              <button
-                key={img.src}
-                type="button"
-                onClick={() => onOpenPhoto(entry, idx)}
-                aria-label={`Inspect photo ${idx + 1} of ${entry.images.length} for ${entry.role}`}
-                className="group relative block w-full overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--frame-bg)] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--teal)]"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden">
-                  <img
-                    src={img.src}
-                    alt={img.alt}
-                    width={img.width}
-                    height={img.height}
-                    loading="lazy"
-                    decoding="async"
-                    style={{ objectPosition: img.objectPosition || '50% 50%' }}
-                    className="h-full w-full rounded-xl object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--paper)]/30 bg-[var(--ink)]/80 text-[var(--paper)] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+            {entry.images.map((img, idx) => {
+              const isPortraitSingle = isSingleImage && img.height > img.width;
+              return (
+                <button
+                  key={img.src}
+                  type="button"
+                  onClick={() => onOpenPhoto(entry, idx)}
+                  aria-label={`Inspect photo ${idx + 1} of ${entry.images.length} for ${entry.role}`}
+                  className="group relative block w-full overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--frame-bg)] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--teal)]"
                 >
-                  <Expand className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            ))}
+                  <div
+                    className={`w-full overflow-hidden ${
+                      isSingleImage
+                        ? isPortraitSingle
+                          ? 'aspect-[3/4]'
+                          : 'aspect-[16/10]'
+                        : 'aspect-[4/3]'
+                    }`}
+                  >
+                    <img
+                      src={img.src}
+                      alt={img.alt}
+                      width={img.width}
+                      height={img.height}
+                      loading="lazy"
+                      decoding="async"
+                      style={{ objectPosition: img.objectPosition || '50% 50%' }}
+                      className="h-full w-full rounded-xl object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                    />
+                  </div>
+
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--paper)]/30 bg-[var(--ink)]/80 text-[var(--paper)] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
+                    <Expand className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </article>

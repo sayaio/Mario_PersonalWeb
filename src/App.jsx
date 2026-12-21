@@ -8,7 +8,7 @@ import ContactFooter from './components/ContactFooter';
 
 export default function App() {
   return (
-    <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] selection:bg-[#0B1026] selection:text-[#FFD43B]">
+    <div className="min-h-dvh overflow-x-clip bg-[var(--paper)] text-[var(--ink)] selection:bg-[#0B1026] selection:text-[#FFD43B]">
       <div className="scroll-progress-bar" aria-hidden="true" />
       <Navbar />
       <main id="main-content">
