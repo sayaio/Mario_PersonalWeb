@@ -1,0 +1,638 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-paper: #F4F3EF;
+  --color-paper-card: #F8F7F3;
+  --color-paper-alt: #ECEAE3;
+  --color-frame: #E8E5DC;
+  --color-ink: #0B1026;
+  --color-ink-soft: #4B5575;
+  --color-teal: #0A7A8C;
+  --color-yellow: #FFD43B;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #F4F3EF;
+  --paper-card: #F8F7F3;
+  --paper-alt: #ECEAE3;
+  --frame-bg: #E8E5DC;
+  --ink: #0B1026;
+  --ink-soft: #4B5575;
+  --ink-muted-dark: #B6BED6;
+  --teal: #0A7A8C;
+  --yellow: #FFD43B;
+  --rule: rgb(11 16 38 / 0.14);
+  --rule-dark: rgb(244 243 239 / 0.18);
+  --hover-warm: #E4E1D7;
+  --header-height: 5.25rem;
+}
+
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  scroll-padding-top: var(--header-height);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  line-height: 1.62;
+  text-align: start;
+  overflow-x: clip;
+}
+
+/* Scroll progress bar powered by native CSS Scroll-Driven Animations */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .scroll-progress-bar {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: 2.5px;
+      z-index: 60;
+      transform-origin: 0 50%;
+      background: linear-gradient(90deg, var(--teal) 0%, var(--yellow) 100%);
+      pointer-events: none;
+      scale: 0 1;
+      animation: scroll-progress-grow linear both;
+      animation-timeline: scroll(root block);
+    }
+
+    @keyframes scroll-progress-grow {
+      from {
+        scale: 0 1;
+      }
+      to {
+        scale: 1 1;
+      }
+    }
+  }
+}
+
+/* Condensed uppercase editorial display typography (rinlayheang.me style) */
+.cond {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 75, "opsz" 96;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+
+/* Visually hidden utility (accessible skip links & screen reader announcements) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Accessible focus indicator for interactive controls (exclude non-interactive section[tabindex="-1"] landmarks) */
+:where(a:any-link, button, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.section-dark :where(a:any-link, button, summary, [tabindex="0"]):focus-visible {
+  outline-color: var(--yellow);
+}
+
+section[tabindex="-1"]:focus,
+section[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+.heading-balance {
+  text-wrap: balance;
+}
+
+.prose-pretty {
+  text-wrap: pretty;
+}
+
+/* Floating Frosted-Glass Pill Navbar (rinlayheang.me inspired) */
+.floating-nav-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  padding-block: 0.75rem 0.25rem;
+  container-type: scroll-state;
+  container-name: portfolio-nav;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .floating-nav-wrap.is-hidden {
+    transform: translateY(calc(-100% - 1rem));
+  }
+}
+
+.floating-nav-pill {
+  border-radius: 999px;
+  border: 1px solid rgb(11 16 38 / 0.1);
+  background: linear-gradient(
+    135deg,
+    rgb(248 247 243 / 0.86),
+    rgb(244 243 239 / 0.68)
+  );
+  backdrop-filter: blur(18px) saturate(165%);
+  box-shadow: 0 8px 28px rgb(11 16 38 / 0.06);
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+@container portfolio-nav scroll-state(stuck: top) {
+  .floating-nav-pill {
+    background: linear-gradient(
+      135deg,
+      rgb(248 247 243 / 0.94),
+      rgb(244 243 239 / 0.88)
+    );
+    border-color: rgb(11 16 38 / 0.16);
+    box-shadow: 0 12px 32px rgb(11 16 38 / 0.1);
+  }
+}
+
+.floating-nav-wrap.is-stuck .floating-nav-pill {
+  background: linear-gradient(
+    135deg,
+    rgb(248 247 243 / 0.94),
+    rgb(244 243 239 / 0.88)
+  );
+  border-color: rgb(11 16 38 / 0.16);
+  box-shadow: 0 12px 32px rgb(11 16 38 / 0.1);
+}
+
+/* Scrollspy navigation tracking */
+.nav-scrollspy-group {
+  scroll-target-group: auto;
+}
+
+.nav-scrollspy-link {
+  position: relative;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.nav-scrollspy-link:is(:target-current, .target-current) {
+  color: var(--teal);
+  background-color: rgb(10 122 140 / 0.1);
+  font-weight: 600;
+}
+
+/* HUD Corner-Bracket Cards (rinlayheang.me signature motif) */
+.hud {
+  --hud-color: var(--rule);
+  --hud-active: var(--teal);
+  --hud-arm: 12px;
+  --hud-thick: 1.5px;
+  position: relative;
+  background-color: color-mix(in oklab, var(--paper) 78%, var(--paper-card) 22%);
+  background-image:
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color)),
+    linear-gradient(var(--hud-color), var(--hud-color));
+  background-repeat: no-repeat;
+  background-position:
+    0 0, 0 0,
+    100% 0, 100% 0,
+    0 100%, 0 100%,
+    100% 100%, 100% 100%;
+  background-size:
+    var(--hud-arm) var(--hud-thick), var(--hud-thick) var(--hud-arm),
+    var(--hud-arm) var(--hud-thick), var(--hud-thick) var(--hud-arm),
+    var(--hud-arm) var(--hud-thick), var(--hud-thick) var(--hud-arm),
+    var(--hud-arm) var(--hud-thick), var(--hud-thick) var(--hud-arm);
+  transition:
+    background-size 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.3s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s ease;
+}
+
+.hud:hover,
+.hud:focus-within {
+  --hud-color: var(--hud-active);
+  --hud-arm: 22px;
+}
+
+.hud-dark {
+  --hud-color: rgb(244 243 239 / 0.24);
+  --hud-active: var(--yellow);
+  background-color: rgb(244 243 239 / 0.04);
+}
+
+.hud-dark:hover,
+.hud-dark:focus-within {
+  background-color: rgb(255 212 59 / 0.06);
+}
+
+/* Chamfered 45-degree Cut-Corner Buttons & Media (rinlayheang.me signature) */
+.cut-btn {
+  --cut: 10px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-block-size: 2.75rem;
+  padding: 0.65rem 1.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cut-btn-primary {
+  background-color: var(--ink);
+  color: var(--paper);
+}
+
+.cut-btn-primary:hover {
+  background-color: var(--teal);
+  color: var(--paper);
+  transform: translateY(-2px);
+}
+
+.cut-btn-outline {
+  background-color: rgb(10 122 140 / 0.08);
+  color: var(--teal);
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+
+.cut-btn-outline:hover {
+  background-color: var(--teal);
+  color: var(--paper);
+  transform: translateY(-2px);
+}
+
+.cut-btn-yellow {
+  background-color: var(--yellow);
+  color: var(--ink);
+}
+
+.cut-btn-yellow:hover {
+  background-color: var(--paper);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+/* Chamfered Project Media + Golden Shimmer Sweep (.burn) */
+.chamfer-media {
+  --cut-lg: 18px;
+  position: relative;
+  overflow: hidden;
+  clip-path: polygon(
+    var(--cut-lg) 0,
+    100% 0,
+    100% calc(100% - var(--cut-lg)),
+    calc(100% - var(--cut-lg)) 100%,
+    0 100%,
+    0 var(--cut-lg)
+  );
+}
+
+.chamfer-media-inner {
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.project-card:hover .chamfer-media-inner {
+  transform: scale(1.04);
+}
+
+.burn::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgb(255 212 59 / 0.24) 48%,
+    rgb(244 243 239 / 0.36) 52%,
+    transparent 64%
+  );
+  mix-blend-mode: screen;
+  transform: translateX(-115%) skewX(-16deg);
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.project-card:hover .burn::after {
+  transform: translateX(115%) skewX(-16deg);
+}
+
+/* Skill Chip Hover (rinlayheang.me .logos pattern) */
+.skill-chip {
+  border: 1px solid var(--rule);
+  background-color: color-mix(in oklab, var(--paper) 68%, var(--paper-card) 32%);
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.28s ease;
+}
+
+.skill-chip:hover {
+  border-color: var(--teal);
+  background-color: var(--paper-card);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgb(10 122 140 / 0.18);
+}
+
+.skill-chip-icon {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skill-chip:hover .skill-chip-icon {
+  transform: scale(1.15);
+}
+
+/* Hero interactive profile card subtle grid + golden aura glow */
+.profile-card-grid {
+  background-image:
+    linear-gradient(to right, rgb(11 16 38 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(11 16 38 / 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.profile-card-tilt {
+  transition:
+    transform 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.38s ease;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile-card-tilt[data-active="true"] {
+    transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.015);
+    box-shadow:
+      0 24px 56px -18px rgb(11 16 38 / 0.22),
+      0 0 42px -12px rgb(255 212 59 / 0.45);
+  }
+}
+
+/* Scroll Reveal, Wipe & Scanline Animations (rinlayheang.me motion grammar) */
+[data-reveal],
+.wipe-heading {
+  transition:
+    opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms),
+    transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms),
+    clip-path 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal="hidden"] {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+
+  [data-reveal="visible"] {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Headings animate based on their observed parent section, never clipped before IntersectionObserver */
+  [data-reveal="hidden"] .wipe-heading {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(14px);
+  }
+
+  [data-reveal="visible"] .wipe-heading {
+    opacity: 1;
+    clip-path: inset(0 0 0% 0);
+    transform: translateY(0);
+  }
+
+  [data-reveal-style="scan"]::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--teal), var(--yellow), transparent);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(0);
+  }
+
+  [data-reveal="visible"] [data-reveal-style="scan"]::before {
+    animation: scanline-sweep 1.15s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) forwards;
+  }
+
+  @keyframes scanline-sweep {
+    0% {
+      opacity: 0.9;
+      transform: translateY(0);
+    }
+    70% {
+      opacity: 0.45;
+      transform: translateY(140px);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(200px);
+    }
+  }
+}
+
+/* Native Popover mobile navigation with @starting-style & discrete transitions */
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.mobile-nav-popover {
+  position: fixed;
+  inset: auto;
+  inset-block-start: calc(var(--header-height) - 0.15rem);
+  inset-inline-start: 1rem;
+  inline-size: calc(100dvw - 2rem);
+  block-size: fit-content;
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 1.15rem;
+  border: 1px solid var(--rule);
+  background-color: var(--paper-card);
+  color: var(--ink);
+  box-shadow: 0 18px 44px rgb(11 16 38 / 0.16);
+  max-block-size: calc(100dvh - 6rem);
+  overflow: auto;
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-nav-popover {
+    translate: 0 -10px;
+  }
+}
+
+.mobile-nav-popover:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+  translate: 0 0;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-nav-popover:is(:popover-open, .\:popover-open) {
+    @starting-style {
+      translate: 0 -10px;
+    }
+  }
+}
+
+/* Native Modal <dialog> with light dismiss, scroll containment & top-layer animation */
+dialog.portfolio-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 1.15rem;
+  background-color: var(--paper-card);
+  color: var(--ink);
+  box-shadow: 0 28px 68px rgb(11 16 38 / 0.24);
+  max-inline-size: min(94dvw, 68rem);
+  max-block-size: 92dvh;
+  inline-size: 100%;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.portfolio-dialog {
+    transform: scale(0.96) translateY(10px);
+  }
+}
+
+dialog.portfolio-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.portfolio-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.portfolio-dialog[open]:where(:not([data-closing])) {
+    transform: scale(1) translateY(0);
+
+    @starting-style {
+      transform: scale(0.96) translateY(10px);
+    }
+  }
+}
+
+dialog.portfolio-dialog::backdrop {
+  background-color: rgb(11 16 38 / 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.portfolio-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgb(11 16 38 / 0.62);
+  backdrop-filter: blur(5px);
+
+  @starting-style {
+    background-color: rgb(11 16 38 / 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.portfolio-dialog,
+  dialog.portfolio-dialog::backdrop,
+  .mobile-nav-popover,
+  [data-reveal] {
+    transition-duration: 0.1s;
+  }
+  .burn::after,
+  [data-reveal-style="scan"]::before {
+    display: none;
+  }
+}
+
+/* Toast notification popover */
+.copy-toast {
+  position: fixed;
+  inset: auto;
+  inset-block-end: 1.5rem;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: 60;
+}
+
+/* Forced colors mode support */
+@media (forced-colors: active) {
+  .floating-nav-pill {
+    border: 1px solid CanvasText;
+  }
+
+  .nav-scrollspy-link:is(:target-current, .target-current) {
+    outline: 2px solid Highlight;
+  }
+
+  dialog.portfolio-dialog {
+    border: 2px solid CanvasText;
+  }
+}
